@@ -1,9 +1,9 @@
 /*
- * Round of Applause: who's on the wheel.
+ * Round of Applause: the sample line-up.
  *
- * These are sample names and messages. Replace them with your own; the wheel
- * redraws itself to fit anywhere from 2 to 40 people. This is the list
- * everyone sees. The Edit tab on the page changes it in one browser only.
+ * The placeholder names and messages the wheel started with. To put them
+ * back on the wheel, change people.js to people.sample.js in the <script>
+ * tag near the end of index.html, or copy this file over people.js.
  *
  * Each person needs a name and a message. Optional per person:
  *   from:   overrides the sign-off for that card, e.g. 'From the data team'
@@ -17,6 +17,9 @@ window.ROUND_OF_APPLAUSE = {
   // everyone gets their round of applause before anyone comes up again.
   // (It can also be switched on and off from the Line-up panel.)
   everyoneOncePerRound: false,
+
+  // Marks these as sample names, so the Line-up panel says so.
+  sample: true,
 
   people: [
     {
