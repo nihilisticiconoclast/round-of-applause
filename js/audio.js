@@ -315,6 +315,9 @@
     applause: applause,
     setMuted: setMuted,
     isMuted: function () { return muted; },
-    ready: function () { return !!ctx; }
+    ready: function () { return !!ctx; },
+    // For the theme tune, so it shares the mute and the mix.
+    context: function () { return ctx; },
+    bus: function () { return master; }
   };
 })(typeof self !== 'undefined' ? self : this);

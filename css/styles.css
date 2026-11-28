@@ -363,6 +363,33 @@ button {
   display: block;
 }
 
+/* Theme music: lit up while it plays. */
+#music-btn[aria-pressed='true'] {
+  background: var(--brass-light);
+  border-color: var(--brass-light);
+  color: var(--ink);
+  box-shadow: 0 0 18px rgba(255, 226, 160, 0.45);
+}
+
+#music-btn[aria-pressed='true']:hover {
+  background: #fff0c8;
+}
+
+/* Four buttons don't fit beside the sign on a narrow phone, so they pair up. */
+@media (max-width: 430px) {
+  .controls:has(#fullscreen-btn:not([hidden])) {
+    display: grid;
+    grid-template-columns: repeat(2, 44px);
+  }
+}
+
+@media (max-width: 340px) {
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(2, 44px);
+  }
+}
+
 :focus-visible {
   outline: 3px solid var(--brass-light);
   outline-offset: 3px;

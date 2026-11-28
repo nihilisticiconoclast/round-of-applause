@@ -9,6 +9,7 @@ A game-show wheel for thanking people. Spin it, it ticks its way round to someon
 - Nobody is ever picked twice in a row. Their wedge is veiled and the caption under the button says they're sitting out.
 - The **Line-up** button (top right) shows who has been applauded and has a switch for *Everyone gets a turn first*. It starts on, so nobody comes up again until everyone has had their applause; switch it off and anyone can come up again, just never twice in a row.
 - The panel's **Edit** tab adds, removes and renames people and changes their messages. The wheel re-flows to fit as you go, and a removal can be undone. **Restore the people.js list** puts everything back.
+- The music-note button plays an original theme tune. It's off until someone presses it; once on, it loops while the wheel waits, stops for the spin and the applause, and comes back when the card closes.
 - Sound and full screen toggles sit beside it. History, the sound setting, the wheel's position and any edits are remembered in the browser.
 
 ## Your names and messages

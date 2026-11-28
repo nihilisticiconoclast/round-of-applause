@@ -41,6 +41,7 @@
   var againBtn = $('again-btn');
   var closeBtn = $('close-btn');
   var soundBtn = $('sound-btn');
+  var musicBtn = $('music-btn');
   var lineupBtn = $('lineup-btn');
   var fullBtn = $('fullscreen-btn');
   var drawer = $('lineup');
@@ -531,6 +532,7 @@
     }
     spinBtn.disabled = true;
     spinBtn.setAttribute('aria-label', 'Spinning');
+    syncMusic();
     kick();
   }
 
@@ -719,6 +721,7 @@
     updateHint();
     renderRoster();
     if (!immediate) (lastFocus && lastFocus !== document.body ? lastFocus : spinBtn).focus({ preventScroll: true });
+    syncMusic();
     kick();
   }
 
@@ -1512,10 +1515,58 @@
     soundBtn.setAttribute('aria-label', m ? 'Sound off' : 'Sound on');
     Sound.setMuted(m);
     save();
+    syncMusic();
   }
   soundBtn.addEventListener('click', function () {
     Sound.init();
     setMuted(!state.muted);
+  });
+
+  // ---------- theme music ----------
+  // Off at the start of every visit. Once on, it plays while the wheel
+  // waits, stops for the spin, the fanfare and the applause, and comes back
+  // (straight into the hook) when the card closes. The sound button still
+  // silences everything.
+  var music = null;
+  var musicOn = false;
+  var musicIntro = false;
+  var musicTimer = 0;
+
+  function musicWanted() {
+    return musicOn && !state.muted && document.visibilityState !== 'hidden' &&
+      (state.phase === 'idle' || state.phase === 'settling' || state.phase === 'dragging');
+  }
+
+  function startMusic() {
+    if (!musicWanted() || !Sound.ready() || !ROA.Theme) return;
+    if (!music) music = new ROA.Theme.Player(Sound.context(), Sound.bus(), { level: 0.55 });
+    music.start(musicIntro);
+    musicIntro = false;
+  }
+
+  // Stops at once; starts after a moment, so "Spin again" (which closes the
+  // card and spins in one go) never lets a blip of music through.
+  function syncMusic(now) {
+    clearTimeout(musicTimer);
+    if (!musicWanted()) {
+      if (music) music.stop(0.35);
+      return;
+    }
+    if (music && music.playing) return;
+    if (now) startMusic();
+    else musicTimer = setTimeout(startMusic, 160);
+  }
+
+  musicBtn.addEventListener('click', function () {
+    Sound.init();
+    musicOn = !musicOn;
+    musicBtn.setAttribute('aria-pressed', String(musicOn));
+    if (musicOn) {
+      musicIntro = true;
+      // Asking for music means wanting to hear it.
+      if (state.muted) setMuted(false);
+    }
+    syncMusic(true);
   });
 
   function toggleDrawer(open) {
@@ -1598,6 +1649,7 @@
       clearTimeout(storeTimer);
       storeList();
     }
+    syncMusic();
   });
 
   // ---------- start ----------
@@ -1636,6 +1688,8 @@
     state: state,
     view: view,
     wheel: wheel,
+    get music() { return music; },
+    get musicOn() { return musicOn; },
     add: addPerson,
     remove: removePerson,
     restore: restoreDefaults,
