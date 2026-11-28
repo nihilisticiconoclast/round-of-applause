@@ -229,6 +229,7 @@
         history: state.history,
         round: state.round,
         fair: state.fair,
+        fairChosen: state.fairChosen,
         muted: state.muted,
         n: N,
         theta: state.wheel ? state.wheel.theta : 0,
@@ -258,7 +259,11 @@
     phase: 'idle',
     history: toIds(saved.history),
     round: toIds(saved.round),
-    fair: typeof saved.fair === 'boolean' ? saved.fair : !!config.everyoneOncePerRound,
+    // Everyone gets a turn first unless people.js says otherwise. Saves from
+    // before this was the default stored "off" without anyone choosing it,
+    // so only a choice made with the switch is remembered.
+    fair: saved.fairChosen && typeof saved.fair === 'boolean' ? saved.fair : config.everyoneOncePerRound !== false,
+    fairChosen: !!saved.fairChosen,
     muted: !!saved.muted,
     wheel: null,
     plan: null,
@@ -1539,6 +1544,7 @@
   roundsToggle.checked = state.fair;
   roundsToggle.addEventListener('change', function () {
     state.fair = roundsToggle.checked;
+    state.fairChosen = true;
     state.round = [];
     state.roundJustFinished = false;
     save();

@@ -13,10 +13,11 @@ window.ROUND_OF_APPLAUSE = {
   // Shown at the foot of every card unless a person has their own `from`.
   signOff: 'From all of us',
 
-  // Nobody is ever picked twice in a row. Set this to true to go further:
-  // everyone gets their round of applause before anyone comes up again.
-  // (It can also be switched on and off from the Line-up panel.)
-  everyoneOncePerRound: false,
+  // Everyone gets their round of applause before anyone comes up again.
+  // Set this to false to let people come up again sooner; nobody is ever
+  // picked twice in a row either way. (It can also be switched on and off
+  // from the Line-up panel.)
+  everyoneOncePerRound: true,
 
   people: [
     {

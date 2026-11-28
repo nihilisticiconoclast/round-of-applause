@@ -7,7 +7,7 @@ A game-show wheel for thanking people. Spin it, it ticks its way round to someon
 - **Spin** with the big red button, the Space bar, or by grabbing the wheel and flicking it (either direction).
 - When it lands, the card shows that person's message. **Spin again** goes straight into the next spin; **Close** (or Esc) puts the wheel back.
 - Nobody is ever picked twice in a row. Their wedge is veiled and the caption under the button says they're sitting out.
-- The **Line-up** button (top right) shows who has been applauded and has a switch for *Everyone gets a turn first*: with it on, nobody comes up again until everyone has had their applause.
+- The **Line-up** button (top right) shows who has been applauded and has a switch for *Everyone gets a turn first*. It starts on, so nobody comes up again until everyone has had their applause; switch it off and anyone can come up again, just never twice in a row.
 - The panel's **Edit** tab adds, removes and renames people and changes their messages. The wheel re-flows to fit as you go, and a removal can be undone. **Restore the people.js list** puts everything back.
 - Sound and full screen toggles sit beside it. History, the sound setting, the wheel's position and any edits are remembered in the browser.
 
@@ -18,7 +18,7 @@ Everything lives in [`people.js`](people.js).
 ```js
 window.ROUND_OF_APPLAUSE = {
   signOff: 'From all of us',
-  everyoneOncePerRound: false,
+  everyoneOncePerRound: true,
   people: [
     { name: 'Priya', message: 'For turning the quarter-end numbers round…' },
     { name: 'Tom', message: '…', from: 'From the data team', colour: '#1fb5f2' }
