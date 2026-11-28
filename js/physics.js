@@ -83,13 +83,28 @@
     return mod(J, p.n);
   }
 
+  function smoothstep(e) {
+    return e * e * (3 - 2 * e);
+  }
+
+  // How long a caught flapper takes to slip off the peg, and how fast the
+  // wheel is moving when it does.
+  var SLIP_TIME = 0.45;
+  var SLIP_SPEED = 0.12;
+
   /*
    * Run the wheel from a starting state until it rests.
    * start: { theta, J, omega, pushAccel, pushTime, phi, phiV }
    * pushAccel is the peak of a half-sine shove applied for pushTime seconds,
    * which is how a hand (or the Spin button) gets the wheel going.
+   *
+   * snag (only for the last name in a round): { J, hold, inch, release }.
+   * When the wheel fails to clear the peg ahead while J is snag.J, that peg
+   * catches the flapper and holds the wheel for snag.hold seconds, inching it
+   * a fraction snag.inch of the way to the tip. Then it either slips over
+   * the peg (release 'over') or the flapper pushes it back as usual ('back').
    */
-  function simulate(p, start) {
+  function simulate(p, start, snag) {
     var dt = p.dt;
     var delta = p.delta;
     var tip = p.tip;
@@ -115,11 +130,53 @@
     var restStep = -1;
     var creep = 0;
     var step = 0;
+    var dir0 = (start.omega || start.pushAccel || 1) < 0 ? -1 : 1;
+    var turn = null; // the last time the wheel failed to clear the peg ahead
+    var held = 0; // caught peg: 1 holding, 2 slipping over, 3 let go
+    var holdStart = 0;
+    var holdFrom = 0;
+    var holdTo = 0;
+    var slipAt = 0;
+    var slipStart = 0;
+    var slipFrom = 0;
+    var holdEnd = 0;
     thetas[0] = theta;
     phis[0] = phi;
 
     while (step < maxSteps + settleSteps) {
       var t = step * dt;
+      var scripted = false;
+      if (held === 1) {
+        var e = (t - holdStart) / snag.hold;
+        if (e < 1) {
+          theta = holdFrom + (holdTo - holdFrom) * smoothstep(e);
+          scripted = true;
+        } else {
+          holdEnd = t;
+          if (snag.release === 'over') {
+            held = 2;
+            slipStart = t;
+            slipFrom = theta;
+          } else {
+            held = 3; // let go: from here the flapper pushes it back
+          }
+        }
+      }
+      if (held === 2) {
+        var e2 = Math.min(1, (t - slipStart) / SLIP_TIME);
+        theta = slipFrom + (slipAt - slipFrom) * e2 * e2;
+        scripted = true;
+        if (e2 >= 1) {
+          // The flapper slips off the tip of the peg, as it would if the
+          // wheel had made it on its own.
+          if (dir0 > 0) { J -= 1; hiOn = false; }
+          else { J += 1; loOn = false; }
+          events.push({ t: t + dt, speed: SLIP_SPEED, dir: dir0 });
+          omega = dir0 * SLIP_SPEED;
+          turn = null;
+          held = 3;
+        }
+      }
       var xL = (J - 0.5) * delta + theta;
       var uL = xL + tip;
       var uR = tip - (xL + delta);
@@ -141,7 +198,7 @@
       var drive = spring;
       if (t < pushT) drive += pushA * Math.sin((Math.PI * t) / pushT);
 
-      if (restStep < 0) {
+      if (restStep < 0 && !scripted) {
         var a = drive;
         if (omega === 0) {
           // A resting wheel only moves if the push beats static friction.
@@ -160,6 +217,18 @@
           // Friction can stop the wheel but cannot spin it backwards; the
           // flapper's spring can, from rest, on the next step.
           if (omega !== 0 && next * omega < 0) next = 0;
+          // Stopping while bending the peg ahead: it didn't quite make it.
+          if (omega * dir0 > 0 && next * dir0 <= 0 && (dir0 > 0 ? uL > 0 : uR > 0)) {
+            turn = { J: J, ratio: (dir0 > 0 ? uL : uR) / travel, t: t };
+            if (snag && !held && J === snag.J) {
+              held = 1;
+              holdStart = t + dt;
+              holdFrom = theta;
+              slipAt = dir0 > 0 ? travel - tip - (J - 0.5) * delta : tip - travel - (J + 0.5) * delta;
+              holdTo = holdFrom + (slipAt - holdFrom) * (snag.inch || 0);
+              next = 0;
+            }
+          }
           omega = next;
           // A wheel easing back against damping approaches rest without ever
           // quite reaching it. Call it stopped once it has barely moved for
@@ -175,10 +244,12 @@
           if (xL + tip >= travel) {
             J -= 1;
             hiOn = false;
+            turn = null;
             events.push({ t: t + dt, speed: Math.abs(omega), dir: 1 });
           } else if (tip - (xL + delta) >= travel) {
             J += 1;
             loOn = false;
+            turn = null;
             events.push({ t: t + dt, speed: Math.abs(omega), dir: -1 });
           }
         }
@@ -217,7 +288,9 @@
       phi: phi,
       winner: winnerOf(p, J),
       peakOmega: peakOmega,
-      turns: Math.abs(theta - start.theta) / TAU
+      turns: Math.abs(theta - start.theta) / TAU,
+      turn: turn,
+      hold: held ? { start: holdStart, end: holdEnd || holdStart + snag.hold, J: snag.J } : null
     };
   }
 
@@ -274,6 +347,102 @@
   }
 
   /*
+   * The last name in a round. Only one person can win and everyone knows
+   * who, so the wheel is given a moment of doubt. It is thrown so that it
+   * only just fails to clear a peg, and that peg catches the flapper and
+   * holds it for a second or two:
+   *   'short': it stops one wedge short of them, then slips over onto them.
+   *   'past':  it reaches them, nearly carries on to the next wedge, then
+   *            falls back.
+   * Everything up to the catch is a real simulated spin; the throw strength
+   * is found by bisection, since more strength never clears fewer pegs.
+   *
+   * opts: { target, kind, flickOmega, speed: [lo, hi], random }
+   * Returns a spin like plan() with .finale = kind, or null if none fits.
+   */
+  function planFinale(p, state, opts) {
+    var rnd = opts.random || Math.random;
+    var n = p.n;
+    var target = opts.target;
+    var dir = opts.flickOmega < 0 ? -1 : 1;
+    var kind = opts.kind || (rnd() < 0.5 ? 'short' : 'past');
+    var lo = opts.speed ? opts.speed[0] : 12;
+    var hi = opts.speed ? opts.speed[1] : 21;
+    var pushTime = 0.22;
+
+    function spin(speed, snag) {
+      var start = { theta: state.theta, J: state.J, phi: state.phi || 0, phiV: 0 };
+      if (opts.flickOmega) {
+        start.omega = dir * speed;
+      } else {
+        start.pushAccel = dir * (Math.PI / 2) * (speed / pushTime);
+        start.pushTime = pushTime;
+      }
+      var res = simulate(p, start, snag);
+      res.speed = speed;
+      res.dir = dir;
+      return res;
+    }
+    function cleared(res) {
+      return dir * (state.J - res.J);
+    }
+
+    // The wedge the pointer is in when the wheel fails to clear the next peg:
+    // the one before the target ('short'), or the target itself ('past').
+    var stopIn = kind === 'short' ? target + dir : target;
+    var c0 = mod(dir * (state.J - stopIn), n);
+    var cLo = cleared(spin(lo));
+    var cHi = cleared(spin(hi));
+    var counts = [];
+    for (var c = cLo + mod(c0 - cLo, n); c < cHi; c += n) counts.push(c);
+    // A flick keeps roughly its own strength; the button picks at random.
+    if (opts.flickOmega) {
+      var want = cLo + ((Math.abs(opts.flickOmega) - lo) / (hi - lo)) * (cHi - cLo);
+      counts.sort(function (a, b) { return Math.abs(a - want) - Math.abs(b - want); });
+    } else {
+      for (var i = counts.length - 1; i > 0; i--) {
+        var j = Math.floor(rnd() * (i + 1));
+        var tmp = counts[i];
+        counts[i] = counts[j];
+        counts[j] = tmp;
+      }
+    }
+
+    // How close to slipping the flapper gets: nearly all the way.
+    var ratio = kind === 'short' ? 0.86 + rnd() * 0.08 : 0.8 + rnd() * 0.1;
+    for (var k = 0; k < counts.length; k++) {
+      var cc = counts[k];
+      // 0..1: how far the flapper bends at the peg it can't clear; 2 once
+      // the throw is strong enough to clear it.
+      var score = function (res) {
+        var cl = cleared(res);
+        if (cl > cc) return 2;
+        if (cl < cc || !res.turn) return 0;
+        return res.turn.ratio;
+      };
+      var a = lo;
+      var b = hi;
+      for (var it = 0; it < 32; it++) {
+        var m = (a + b) / 2;
+        if (score(spin(m)) >= ratio) b = m;
+        else a = m;
+      }
+      var natural = spin(b);
+      if (score(natural) > 1 || !natural.turn || natural.turn.t < 4.2 || natural.turn.t > 8.6) continue;
+      var res = spin(b, {
+        J: natural.turn.J,
+        hold: 1.3 + rnd() * 0.6,
+        inch: kind === 'short' ? 0.45 : 0.3,
+        release: kind === 'short' ? 'over' : 'back'
+      });
+      if (res.winner !== mod(target, n) || !res.hold) continue;
+      res.finale = kind;
+      return res;
+    }
+    return null;
+  }
+
+  /*
    * The same flapper model, driven by a hand dragging the wheel. Returns a
    * stepper: call it with the new theta each frame and it reports clicks.
    */
@@ -320,6 +489,7 @@
     params: params,
     simulate: simulate,
     plan: plan,
+    planFinale: planFinale,
     normalise: normalise,
     pegLeftOf: pegLeftOf,
     winnerOf: winnerOf,

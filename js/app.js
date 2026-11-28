@@ -510,15 +510,32 @@
     if (state.phase !== 'dragging') state.wheel = currentWheel();
     Sound.init();
     Sound.setMuted(state.muted);
+    var ex = excluded();
+    var plan = null;
+    // The last name in a round: only one person can win and everyone knows
+    // who, so the wheel stops one short of them, hangs on the last peg, then
+    // tips over onto them (Physics.planFinale).
+    if (state.fair && N >= 3 && N - ex.length === 1) {
+      var target = 0;
+      while (ex.indexOf(target) >= 0) target++;
+      plan = Physics.planFinale(P, state.wheel, {
+        target: target,
+        kind: 'short',
+        flickOmega: flickOmega || 0,
+        speed: flickOmega ? [9, 24] : null
+      });
+    }
     // A flick keeps its own strength (within reason): a gentle one gives a
     // shorter spin, a hard one a longer one. The button is always a good shove.
-    var plan = Physics.plan(P, state.wheel, {
-      exclude: excluded(),
-      minTime: flickOmega ? 4 : seconds[0],
-      maxTime: flickOmega ? 9.5 : seconds[1],
-      speed: flickOmega ? [9, 24] : null,
-      flickOmega: flickOmega || 0
-    });
+    if (!plan) {
+      plan = Physics.plan(P, state.wheel, {
+        exclude: ex,
+        minTime: flickOmega ? 4 : seconds[0],
+        maxTime: flickOmega ? 9.5 : seconds[1],
+        speed: flickOmega ? [9, 24] : null,
+        flickOmega: flickOmega || 0
+      });
+    }
     if (!plan) return;
     state.plan = plan;
     state.phase = 'spinning';

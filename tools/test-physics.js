@@ -83,4 +83,45 @@ for (const n of [3, 7, 12]) {
   assert.strictEqual(Physics.winnerOf(p, s.J), Physics.mod(Math.round(-s.theta / p.delta), 12));
   console.log('drag ok');
 }
+// The last name in a round: it holds on a peg, then lands on them.
+{
+  let found = 0;
+  let tries = 0;
+  for (const n of [3, 5, 12, 20, 40]) {
+    const p = Physics.params(n);
+    for (let k = 0; k < 24; k++) {
+      const th = (k * 1.137) % Physics.TAU;
+      const state = { theta: th, J: Physics.pegLeftOf(p, th), phi: 0 };
+      const target = (k * 7) % n;
+      for (const kind of ['short', 'past']) {
+        for (const flick of [0, -12]) {
+          tries++;
+          const r = Physics.planFinale(p, state, { target, kind, flickOmega: flick, speed: flick ? [9, 24] : null });
+          if (!r) continue;
+          found++;
+          const dir = flick < 0 ? -1 : 1;
+          assert.strictEqual(r.winner, target, `n=${n} ${kind}: finale lands on the last name`);
+          assert.strictEqual(r.finale, kind);
+          // It hangs in the wedge before theirs ('short') or in theirs ('past').
+          const holdIn = kind === 'short' ? Physics.mod(target + dir, n) : target;
+          assert.strictEqual(Physics.mod(r.hold.J, n), holdIn, `n=${n} ${kind}: holds in the right wedge`);
+          const held = r.hold.end - r.hold.start;
+          assert.ok(held >= 1.29 && held <= 1.91, `n=${n} ${kind}: hold ${held}`);
+          assert.ok(r.restTime > r.hold.end && r.restTime < 12, `n=${n} ${kind}: rests at ${r.restTime}`);
+          // The flapper is bent most of the way to slipping while it hangs.
+          const i = Math.round(r.hold.end / r.dt) - 1;
+          const xL = (r.hold.J - 0.5) * p.delta + r.thetas[i];
+          const bend = (dir > 0 ? xL + p.tip : p.tip - (xL + p.delta)) / p.travel;
+          assert.ok(bend >= 0.8 && bend < 1, `n=${n} ${kind}: bend ${bend}`);
+          // ...and ends up clear of the pegs, inside their wedge.
+          const xR = (r.J - 0.5) * p.delta + r.theta;
+          assert.ok(Math.min(r.phi - xR, xR + p.delta - r.phi) >= p.tip - 1e-6, `n=${n} ${kind}: tip margin`);
+        }
+      }
+    }
+  }
+  assert.ok(found / tries > 0.97, `finale found for ${found}/${tries}`);
+  console.log(`finale ok (${found}/${tries} found; the rest fall back to a normal spin)`);
+}
+
 console.log('all physics tests passed');
