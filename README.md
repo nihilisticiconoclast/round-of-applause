@@ -13,7 +13,7 @@ A game-show wheel for thanking people. Spin it, it ticks its way round to someon
 
 ## Your names and messages
 
-Everything lives in [`people.js`](people.js). The names in there now are samples.
+Everything lives in [`people.js`](people.js).
 
 ```js
 window.ROUND_OF_APPLAUSE = {
@@ -27,6 +27,8 @@ window.ROUND_OF_APPLAUSE = {
 ```
 
 `from` and `colour` are optional per person. The wheel redraws itself for anything from 2 to 40 people, and long names shrink to fit.
+
+Long messages are fine: the card widens and its type steps down just enough to keep the winning wedge in view.
 
 `people.js` is the starting list for everyone who opens the page. Changes made under **Edit** are saved only in that browser, so other people won't see them. To change the list for everyone, edit `people.js`.
 

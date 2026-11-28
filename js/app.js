@@ -598,6 +598,7 @@
     reveal.classList.remove('is-leaving');
     reveal.hidden = false;
     fitName();
+    fitCard();
     // Restart the entrance animations.
     card.style.animation = 'none';
     void card.offsetWidth;
@@ -621,6 +622,70 @@
       size *= 0.92;
       cardName.style.fontSize = size + 'px';
     }
+  }
+
+  /*
+   * A long message gets a wider card, then smaller type step by step, until
+   * the card sits low enough for the winning wedge to stay in view above it
+   * (on short landscape screens: until it fits on screen). Cards with
+   * shorter messages are left exactly as designed.
+   */
+  var compactScreen = window.matchMedia('(max-height: 520px) and (orientation: landscape)');
+
+  function cardRoom() {
+    var cs = getComputedStyle(reveal);
+    var padTop = parseFloat(cs.paddingTop);
+    var padBottom = parseFloat(cs.paddingBottom);
+    var h = reveal.clientHeight;
+    if (compactScreen.matches) return h - padTop - padBottom;
+    var r = canvas.getBoundingClientRect();
+    var m = wheel.metrics();
+    if (!m) return h - padTop - padBottom;
+    // The outer half of the wedge under the pointer, where its name sits.
+    var keep = r.top + m.cy - m.rFace * 0.55;
+    return Math.max(h * 0.5, h - padBottom - Math.max(padTop, keep));
+  }
+
+  var TILT = (1.5 * Math.PI) / 180; // the card's resting tilt (rotate on .card)
+
+  function fitCard() {
+    card.classList.remove('is-long');
+    cardMessage.style.fontSize = '';
+    cardMessage.style.maxWidth = '';
+    var room = cardRoom();
+    var centred = compactScreen.matches;
+    // The tilt lifts one top corner above the card's box, so allow for it.
+    function tooTall() {
+      var h = card.offsetHeight;
+      var lift = (card.offsetWidth * Math.sin(TILT) + h * Math.cos(TILT) - h) / 2;
+      return h + (centred ? 2 : 1) * lift > room;
+    }
+    if (!tooTall()) return;
+    card.classList.add('is-long');
+    // Lines keep their width as the type steps down, so each step saves lines.
+    var line = cardMessage.offsetWidth;
+    var size = parseFloat(getComputedStyle(cardMessage).fontSize);
+    var nameSize = parseFloat(getComputedStyle(cardName).fontSize);
+    var nameFull = nameSize;
+    function message(min) {
+      for (var guard = 0; guard < 24 && tooTall() && size > min; guard++) {
+        size = Math.max(min, size * 0.95);
+        cardMessage.style.fontSize = size + 'px';
+        cardMessage.style.maxWidth = 'min(' + line + 'px, 70ch)';
+      }
+    }
+    function name(min) {
+      for (var guard = 0; guard < 24 && tooTall() && nameSize > min; guard++) {
+        nameSize = Math.max(min, nameSize * 0.95);
+        cardName.style.fontSize = nameSize + 'px';
+      }
+    }
+    // Message and name give way in turns, so neither ends up tiny beside
+    // the other.
+    message(17);
+    name(nameFull * 0.82);
+    message(15);
+    name(nameFull * 0.72);
   }
 
   function closeReveal(immediate) {
@@ -1049,7 +1114,7 @@
     var msgInput = document.createElement('textarea');
     msgInput.className = 'field-input field-message';
     msgInput.rows = 4;
-    msgInput.maxLength = 240;
+    msgInput.maxLength = 500;
     msgInput.value = p.message;
     msgInput.placeholder = messageFor({ name: p.name, message: '' });
     msgField.appendChild(msgLabel);
@@ -1098,10 +1163,17 @@
       }
     });
     msgInput.addEventListener('input', function () {
+      fitBox(msgInput);
       updatePerson(p.id, { message: msgInput.value.trim() });
     });
     remove.addEventListener('click', function () { removePerson(p.id); });
     return li;
+  }
+
+  // Message boxes grow with their text, so a long message is all in view.
+  function fitBox(t) {
+    t.style.height = 'auto';
+    t.style.height = Math.min(t.scrollHeight + 2, 420) + 'px';
   }
 
   function syncOpen() {
@@ -1110,6 +1182,7 @@
       li.classList.toggle('is-open', open);
       li.querySelector('.cast-head').setAttribute('aria-expanded', String(open));
       li.querySelector('.cast-body').hidden = !open;
+      if (open) fitBox(li.querySelector('.field-message'));
     });
   }
 
@@ -1158,10 +1231,14 @@
       lineupNote.appendChild(document.createTextNode('Edited in this browser. Everyone else still sees the list in '));
       lineupNote.appendChild(code());
       lineupNote.appendChild(document.createTextNode('.'));
-    } else {
+    } else if (config.sample) {
       lineupNote.appendChild(document.createTextNode('Sample names and messages. Swap in your own under Edit, or in '));
       lineupNote.appendChild(code());
       lineupNote.appendChild(document.createTextNode('.'));
+    } else {
+      lineupNote.appendChild(document.createTextNode('Names and messages come from '));
+      lineupNote.appendChild(code());
+      lineupNote.appendChild(document.createTextNode('. Change them for this browser under Edit.'));
     }
   }
 
