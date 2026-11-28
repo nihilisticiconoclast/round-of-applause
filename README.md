@@ -28,6 +28,8 @@ window.ROUND_OF_APPLAUSE = {
 
 `from` and `colour` are optional per person. The wheel redraws itself for anything from 2 to 40 people, and long names shrink to fit.
 
+The original placeholder list is kept in `people.sample.js`. To put it back on the wheel, change `people.js` to `people.sample.js` in the `<script>` tag near the end of `index.html`, or copy it over `people.js`.
+
 Long messages are fine: the card widens and its type steps down just enough to keep the winning wedge in view.
 
 `people.js` is the starting list for everyone who opens the page. Changes made under **Edit** are saved only in that browser, so other people won't see them. To change the list for everyone, edit `people.js`.
